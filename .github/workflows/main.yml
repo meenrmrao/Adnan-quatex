@@ -1,5 +1,5 @@
 
-name: ADNAN AI - APK Build
+name: ADNAN AI v2.3 - APK Build
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build ADNAN AI APK
+    name: Build ADNAN AI Floating Panel APK
     runs-on: ubuntu-latest
 
     steps:
@@ -35,13 +35,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y unzip
 
-      - name: Extract Android Project
+      - name: Extract ADNAN AI v2.3 ZIP
         run: |
-          ZIP_FILE="ADNAN_AI_Quotex_Prediction_App_v2.2_FIXED.zip"
+          ZIP_FILE="ADNAN_AI_Quotex_Prediction_App_v2.3_FLOATING_PANEL.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: ZIP file not found: $ZIP_FILE"
-            ls -la
+            echo "ERROR: ZIP file not found!"
+            ls -lah
             exit 1
           fi
 
@@ -50,14 +50,14 @@ jobs:
 
           echo "ZIP extracted successfully"
 
-      - name: Locate Android Gradle Project
+      - name: Locate Android Project
         run: |
           SETTINGS=$(find extracted -type f \
             \( -name settings.gradle -o -name settings.gradle.kts \) \
             -print -quit)
 
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle not found"
+            echo "ERROR: Gradle settings file not found!"
             find extracted -maxdepth 5 -type f
             exit 1
           fi
@@ -66,18 +66,23 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project found:"
+          echo "Android project:"
           echo "$PROJECT_DIR"
 
-          ls -la "$PROJECT_DIR"
+          ls -lah "$PROJECT_DIR"
 
-      - name: Verify Android App Module
+      - name: Verify App Module
         run: |
           if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && \
              [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
-            echo "ERROR: app module Gradle file not found"
+            echo "ERROR: app/build.gradle not found!"
             exit 1
           fi
+
+      - name: Verify JVM Targets
+        run: |
+          grep -n "VERSION_17\|jvmTarget" \
+            "$PROJECT_DIR/app/build.gradle" || true
 
       - name: Build Debug APK
         run: |
@@ -86,16 +91,17 @@ jobs:
             --no-daemon \
             --stacktrace
 
-      - name: Find APK
+      - name: Collect APK
         run: |
           mkdir -p final-apk
 
-          find "$PROJECT_DIR" -type f -name "*.apk" \
-            -path "*/outputs/apk/debug/*" \
+          find "$PROJECT_DIR" \
+            -type f \
+            -path "*/outputs/apk/debug/*.apk" \
             -exec cp {} final-apk/ \;
 
           if [ -z "$(ls -A final-apk)" ]; then
-            echo "ERROR: APK was not generated"
+            echo "ERROR: APK not generated!"
             exit 1
           fi
 
@@ -104,7 +110,7 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ADNAN-AI-QUOTEX-v2.2-APK
+          name: ADNAN-AI-v2.3-FLOATING-PANEL-APK
           path: final-apk/*.apk
           if-no-files-found: error
           retention-days: 14
