@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Source
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup JDK 17
@@ -30,17 +30,25 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android Project
+      - name: Install Unzip
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
 
+      - name: Extract Android Project
+        run: |
+          ZIP_FILE="ADNAN_AI_Quotex_Prediction_App_v2.2_FIXED.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: ZIP file not found: $ZIP_FILE"
+            ls -la
+            exit 1
+          fi
+
           mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
 
-          unzip -q ADNAN_AI_Quotex_Prediction_App_v2.1.zip -d extracted
-
-          echo "Extracted files:"
-          find extracted -maxdepth 3 -type f | head -100
+          echo "ZIP extracted successfully"
 
       - name: Locate Android Gradle Project
         run: |
@@ -49,7 +57,8 @@ jobs:
             -print -quit)
 
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle not found in ZIP"
+            echo "ERROR: settings.gradle not found"
+            find extracted -maxdepth 5 -type f
             exit 1
           fi
 
@@ -57,16 +66,45 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project found at: $PROJECT_DIR"
+          echo "Android project found:"
+          echo "$PROJECT_DIR"
+
           ls -la "$PROJECT_DIR"
 
-      - name: Build Debug APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
+      - name: Verify Android App Module
+        run: |
+          if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && \
+             [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "ERROR: app module Gradle file not found"
+            exit 1
+          fi
 
-      - name: Upload APK
+      - name: Build Debug APK
+        run: |
+          gradle -p "$PROJECT_DIR" \
+            assembleDebug \
+            --no-daemon \
+            --stacktrace
+
+      - name: Find APK
+        run: |
+          mkdir -p final-apk
+
+          find "$PROJECT_DIR" -type f -name "*.apk" \
+            -path "*/outputs/apk/debug/*" \
+            -exec cp {} final-apk/ \;
+
+          if [ -z "$(ls -A final-apk)" ]; then
+            echo "ERROR: APK was not generated"
+            exit 1
+          fi
+
+          ls -lh final-apk
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ADNAN-AI-QUOTEX-APK
-          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          name: ADNAN-AI-QUOTEX-v2.2-APK
+          path: final-apk/*.apk
           if-no-files-found: error
           retention-days: 14
