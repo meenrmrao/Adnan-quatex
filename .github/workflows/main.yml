@@ -30,11 +30,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Grant Execute Permission
-        run: chmod +x ./gradlew
+      - name: Check Project Files
+        run: |
+          ls -la
+          find . -maxdepth 3 -name "settings.gradle*" -o -name "build.gradle*"
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -43,4 +45,3 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
-          
